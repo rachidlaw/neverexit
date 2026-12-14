@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEVEREXIT — The Idle Omniverse</title>
+<meta name="description" content="A 60-skill idle RPG you never leave. Mine, smelt, chop, fish, farm and adventure — up to ten lives at once, even while you're asleep.">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◉</div>
+    <div>
+      <h1>NEVEREXIT</h1>
+      <p class="tagline">the idle omniverse — 60 skills × 30 tiers · up to ten lives at once</p>
+    </div>
+  </div>
+  <div class="hdr-stats">
+    <div class="hdr-player">
+      <div class="hdr-row"><span id="hdrPlayerLvl" class="lvl-badge">Lv 1</span><span id="hdrPlayerXp" class="dim small"></span></div>
+      <div class="bar"><div id="hdrPlayerBar" class="bar-fill gold"></div></div>
+    </div>
+    <div class="hdr-right">
+      <div id="hdrGold" class="gold-count">◆ 0</div>
+      <div id="hdrSeason" class="small dim"></div>
+      <div id="hdrBuffs" class="small buffs"></div>
+      <div id="hdrSpeed" class="small" style="color:var(--teal);font-weight:700"></div>
+    </div>
+    <div class="hdr-actions">
+      <button id="btnFeast" class="btn small" title="Eat your best cooked food: +25% XP for 5 minutes">🍽 Feast</button>
+      <button id="btnSound" class="btn small ghost" title="Toggle synth sounds">🔊</button>
+      <button id="btnHelp" class="btn small ghost">How to play</button>
+      <button id="btnExport" class="btn small ghost">Export</button>
+      <button id="btnImport" class="btn small ghost">Import</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <button id="btnReset" class="btn small danger ghost">Reset</button>
+      <span id="saveState" class="small dim"></span>
+    </div>
+  </div>
+</header>
+
+<div id="helpModal" class="modal hidden">
+  <div class="modal-card">
+    <h2>How to play — you don't leave</h2>
+    <ul class="help-list">
+      <li><b>Pick a skill</b> on the left, then start one of its actions in a slot. You grow to <b>10 slots</b>: mine with one hand, smelt with another, fish with a third… (unlocks at player levels 1 · 2 · 5 · 9 · 15 · 25 · 40 · 65 · 100 · 150 — early slots come fast, later ones take real levels). Every skill has <b>30 tiers</b> of things to make.</li>
+      <li><b>Processing skills eat other skills.</b> Smelting needs ore + coal, Cooking needs fish + crops, Blacksmithing needs ingots + wood. Run them side-by-side and watch the loop close.</li>
+      <li><b>Combos matter.</b> Named synergies (Forge Line, Harvest Table…) and resonances (Mining+Smelting…) boost XP when the right skills run together.</li>
+      <li><b>Farm plots</b> grow in real time, even while you do other things. Click a sprouting plot to harvest; crops feed Cooking and your adventurer.</li>
+      <li><b>Adventure</b> has its <b>own slot</b> — send your adventurer out any time without touching your 10 work slots. Kills eat your cooked food for +25% rewards, train 8 combat skills at once, and drop loot. No death penalty, ever.</li>
+      <li><b>Close the tab.</b> Your three slots keep working for up to 24 hours (more with Dreamwalking/Chronomancy), according to your offline <b>stance</b>. Come back to a report, not a punishment.</li>
+      <li><b>Player level</b> (gold bar) is your RPG level: it gates slots, farm plots and 20 adventure zones. <b>Skill levels</b> run 1–300 independently.</li>
+      <li>Sell surplus in the inventory. Golden hour rule: if something stalls, feed it (its inputs are shown on the action card).</li>
+    </ul>
+    <button class="btn primary" id="btnCloseHelp">Back to being idle professionally</button>
+  </div>
+</div>
+
+<div id="offlineModal" class="modal hidden">
+  <div class="modal-card">
+    <h2>🌙 While you were away…</h2>
+    <div id="offlineBody" class="offline-body"></div>
+    <button class="btn primary" id="btnCloseOffline">Welcome back</button>
+  </div>
+</div>
+
+<main class="layout">
+  <!-- LEFT: skills -->
+  <aside class="panel left">
+    <div class="panel-head">
+      <h2>Skills <span id="skillCount" class="dim small"></span></h2>
+      <input id="skillSearch" type="search" placeholder="Search skills…" autocomplete="off">
+    </div>
+    <div id="catFilters" class="chips"></div>
+    <div id="skillList" class="skill-list"></div>
+    <div class="left-foot small dim">Levels 1–300 · 30 tiers per skill. Click a skill to browse its actions.</div>
+  </aside>
+
+  <!-- CENTER -->
+  <section class="center">
+    <div class="panel slots-panel">
+      <div class="panel-head row">
+        <h2>20-Slot Stream <span class="dim small">— twenty lives at once (1–10 easy · 11–15 medium · 16–20 medium-hard, to player Lv 300)</span></h2>
+        <label class="small dim">Offline stance
+          <select id="stanceSel" title="How your camp behaves while you're away">
+            <option value="tended">🌱 Tended — 85% speed, careful camp</option>
+            <option value="wild">🔥 Wild — 100% speed, camp fends for itself</option>
+            <option value="stockpile">📦 Stockpile — 100%, but no adventuring</option>
+          </select>
+        </label>
+      </div>
+      <div id="slots" class="slots"></div>
+      <div id="synergyLine" class="synergy-line"></div>
+      <div id="paradoxNode"></div>
+      <div id="compassLine" class="small dim" style="margin-top:6px;line-height:1.6"></div>
+      <div class="preset-bar">
+        <input id="presetName" type="text" placeholder="Loadout preset name…" maxlength="32">
+        <button id="btnSavePreset" class="btn small">📌 Save loadout</button>
+        <span id="presetChips"></span>
+      </div>
+      <div class="queue-bar small dim">
+        <span>📋 Queue for:</span>
+        <select id="queueSlotSel" title="Slot"></select>
+        <select id="queueSkillSel" title="Skill"></select>
+        <select id="queueTierSel" title="Tier"></select>
+        <button id="btnAddQueue" class="btn small">Queue action</button>
+        <label><input type="checkbox" id="autoTierChk" checked> Auto-upgrade tiers when a skill levels</label>
+      </div>
+    </div>
+
+    <div class="panel" id="skillDetailPanel">
+      <div id="skillDetail"></div>
+      <div id="actionsList" class="actions"></div>
+    </div>
+
+    <div class="panel adventure-panel">
+      <div class="panel-head row">
+        <h2>⚔️ Adventure <span class="dim small">— its own slot, always available, never blocks your other slots · eats your cooking</span></h2>
+        <span id="advButtons"></span>
+      </div>
+      <div class="adv-grid">
+        <div>
+          <label class="small dim">Zone</label>
+          <select id="zoneSel"></select>
+          <div id="advStats" class="small dim adv-stats"></div>
+        </div>
+        <div class="adv-fight">
+          <div class="adv-names"><span id="advEnemy">—</span><span id="advKills" class="dim small"></span></div>
+          <div class="bar big"><div id="advEnemyBar" class="bar-fill red"></div></div>
+          <div class="adv-names"><span>You</span><span id="advPlayerHp" class="dim small"></span></div>
+          <div class="bar"><div id="advPlayerBar" class="bar-fill green"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel farm-panel">
+      <div class="panel-head row">
+        <h2>🌾 Farm <span class="dim small">— you start with 10 plots, buy up to 40 · grow in real time, offline too</span></h2>
+        <label class="small dim">Plant
+          <select id="farmCropSel"></select>
+        </label>
+        <button id="btnBuyPlot" class="btn small primary" title="Buy another farm plot with gold">🌾 Buy plot</button>
+      </div>
+      <div id="farmPlots" class="plots"></div>
+      <div class="small dim" id="farmHint">Select a crop, then click an empty plot to plant it. Click a ripe plot to harvest (+Farming XP).</div>
+    </div>
+
+    <div class="panel log-panel">
+      <div class="panel-head"><h2>📜 Camp log</h2></div>
+      <div id="logList" class="log"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <aside class="panel right">
+    <div class="tabs">
+      <button class="tab active" data-tab="inv">🎒 Inventory</button>
+      <button class="tab" data-tab="quests">🏆 Quests</button>
+      <button class="tab" data-tab="combos">🌀 Combos &amp; Stats</button>
+      <button class="tab" data-tab="shop">🛒 Shop</button>
+    </div>
+    <div id="tab-inv" class="tab-page">
+      <div class="panel-head">
+        <input id="invSearch" type="search" placeholder="Search items…" autocomplete="off">
+        <div id="invSummary" class="small dim"></div>
+      </div>
+      <div id="invList" class="inv-list"></div>
+    </div>
+    <div id="tab-quests" class="tab-page hidden">
+      <div id="questList" class="quest-list"></div>
+    </div>
+    <div id="tab-combos" class="tab-page hidden">
+      <div id="comboList" class="combo-list"></div>
+      <h3 class="subhead">Your legend so far</h3>
+      <div id="lifeStats" class="life-stats"></div>
+    </div>
+    <div id="tab-shop" class="tab-page hidden">
+      <div id="shopList" class="combo-list"></div>
+      <div class="small dim" style="margin-top:8px">Permanent upgrades, bought in order with gold from selling your surplus. Speed applies to action cycles, adventure attacks, crop growth and offline gains. XP per cycle is unchanged — you simply do everything ×N more often.</div>
+    </div>
+  </aside>
+</main>
+
+<footer class="footer small dim">
+  NEVEREXIT runs entirely in your browser (no server, near-zero CPU between ticks). Saves locally every few seconds.
+  Tip: keep this tab pinned — your camp notices when you look away lovingly.
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
